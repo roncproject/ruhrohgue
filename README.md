@@ -6,6 +6,8 @@
 
 🚀 **Live Demo:** [https://ruhrohgue.dev](https://ruhrohgue.dev) 
 
+> 🌍 The live demo is only reachable from the **Netherlands, Belgium and Luxembourg**. Access from other countries is blocked at Cloudflare.
+
 ---
 
 ## Quick start — local
