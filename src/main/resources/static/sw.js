@@ -13,7 +13,7 @@
 
 'use strict';
 
-const CACHE_NAME    = 'ruhrohgue-v6';
+const CACHE_NAME    = 'ruhrohgue-v7';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -57,10 +57,13 @@ self.addEventListener('fetch', event => {
   // Only intercept same-origin requests
   if (url.origin !== self.location.origin) return;
 
-  // API endpoints: network-first (game state must always be fresh)
+  // API endpoints: network-first (game state must always be fresh).
+  // /dev/scores is live data too; cache-first kept showing the first table a
+  // browser ever saw (RUHR-BUG-26).
   if (url.pathname === '/api/v1/new'     ||
       url.pathname === '/api/v1/command' ||
       url.pathname === '/api/v1/state'   ||
+      url.pathname === '/dev/scores'     ||
       url.pathname.startsWith('/actuator/')) {
     event.respondWith(networkFirst(req));
     return;
