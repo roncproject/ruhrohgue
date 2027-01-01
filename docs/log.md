@@ -49,6 +49,11 @@ earlier one says so.
    Multideplo #28). Its stored token had expired and nothing needs one.
 7. **The deploy workflow can be started by hand** (31 Dec 2026, Multideplo #22), from the
    Actions tab on `main`. A manual run is a real production deploy.
+8. **Production health is judged from AWS, not from the runner** (31 Dec 2026, Multideplo
+   #21). After the update the deploy waits until Elastic Beanstalk reports the new version
+   label, `Ready` and `Green` for three checks in a row; if not, it updates the environment
+   back to the previous version and checks that one is `Green`. The runner's own HTTP
+   calls to the site are not used for the verdict.
 
 ## Sessions
 
@@ -89,21 +94,44 @@ earlier one says so.
     (with the proxy suite), the temporary acceptance environment with the browser and API
     tests, and the production deploy. The first successful deploy since 14 November, carrying
     the RUHR-BUG-26 fix. Not yet confirmed in a browser.
-- **Seen on the way:** Multideplo has three more open pull requests that edit the same
-  workflow (#19 acceptance IAM profile, #20 proxy suite in CI, #21 post-deploy smoke test and
-  rollback). Both game-repository checkouts take the default branch separately, so a commit
+- **Seen on the way:** Multideplo had more open pull requests that edit the same
+  workflow (#19 acceptance IAM profile, #21 post-deploy smoke test and rollback; #18 and
+  #20, the proxy suite in CI, were already merged). Both game-repository checkouts take
+  the default branch separately, so a commit
   landing between the build and acceptance jobs could make them test different sources
   (RUHR-WSH-32).
 - The scores table of a normal browser should be current once the deploy has gone through;
   a hard refresh once helps if the old worker is still active.
+
+### 31 December 2026
+
+- **Multideplo tidy-up.** The unused `DEPENDENCY_GITHUB_TOKEN` secret was deleted (the
+  workflow had not used it since #28). Multideplo issues #8, #10, #16 and #17 were renamed to
+  the naming scheme (`MULT-WSH-n`); MULT-WSH-16 (replace the token) was closed as done.
+- **Overview again.** All open issues and pull requests in both repositories, by urgency
+  with time estimates for the owner and Claude: 26 open issues and the open pull
+  requests, among them nine Dependabot ones (#33 to #41 in Multideplo). RUHR-BUG-26 is closed.
+- **Multideplo #21 reviewed and merged** (MULT-WSH-21, closing MULT-WSH-10). The
+  review led to fixes on the branch: the rollback waits until the environment is `Ready`
+  before its update, and refuses to run without a distinct previous version. The
+  wait and rollback scripts were tried against a mocked `aws` command: normal path, the old
+  version staying, a flapping state, a normal rollback, an environment that never gets
+  `Ready`, and a missing or equal previous version. Merging it started the second production
+  deploy of the day: build, acceptance and deploy all passed, and *Wait for Production to
+  Run the New Version* succeeded, so a healthy single instance does report `Green` and the
+  version label switches as assumed. The rollback step was skipped, so the real rollback
+  path is still untried.
+- **Multideplo #19** (acceptance environment with its own IAM profile) was checked: it merges
+  cleanly with #21 and main, but has no effect until the profile is created in the AWS
+  console. Not merged.
 
 ## Open
 
 - **For the owner:**
   1. Check `/dev/scores` in a normal window after a hard refresh (the deploy has gone
      through); and that the site plays normally on the t3.small.
-  2. Delete the old `DEPENDENCY_GITHUB_TOKEN` secret in Multideplo (nothing uses it), and
-     later the AWS access-key secrets.
+  2. Later, delete the unused AWS access-key secrets in Multideplo and the IAM key (last
+     step of the acceptance-gate plan, MULT-WSH-8).
   3. Decide the open questions: RUHR-WSH-23 (should escaping the dungeon score?),
      RUHR-WSH-24 (the open CORS setting), RUHR-WSH-40 (search engines and the geo-block).
   4. Cloudflare: check the country rule and a cache rule for `/sw.js` (RUHR-WSH-43).
@@ -115,4 +143,6 @@ earlier one says so.
   (versioning and release tags), RUHR-WSH-35 (15-line technical description).
 - **Parked:** RUHR-WSH-37 (move off AWS), RUHR-WSH-10 (deploy webhooks, may be obsolete),
   RUHR-WSH-11 and RUHR-WSH-22 (more browser tests), RUHR-BUG-42 (Playwright version).
+- **Multideplo:** MULT-WSH-8 (PR #19, needs the AWS console), MULT-WSH-17 (app2, PR #26),
+  nine Dependabot pull requests (#33 to #41; #40 is a Java major bump held by #41).
 - Watch the t3.small: restarts, memory, and the EC2 line in Cost Explorer.
