@@ -47,4 +47,40 @@ class ServiceWorkerRoutingTest {
         assertTrue(condition.contains("'/api/v1/command'"));
         assertTrue(condition.contains("'/api/v1/state'"));
     }
+
+    @Test
+    @DisplayName("the app shell is pre-cached so it starts offline (RUHR-WSH-47)")
+    void shellIsPrecached() throws IOException {
+        String js = serviceWorker();
+        String assets = js.substring(js.indexOf("STATIC_ASSETS"), js.indexOf("];", js.indexOf("STATIC_ASSETS")));
+        for (String path : new String[] {"'/'", "'/css/hack.css'", "'/js/hack.js'", "'/manifest.json'"}) {
+            assertTrue(assets.contains(path), path + " must be pre-cached");
+        }
+    }
+
+    @Test
+    @DisplayName("the offline fallback is a page that exists, not /index.html")
+    void offlineFallbackIsTheShell() throws IOException {
+        String js = serviceWorker();
+        assertTrue(!js.contains("match('/index.html')"), "/index.html is not a route of this app");
+        assertTrue(js.contains("caches.match('/')"));
+    }
+
+    @Test
+    @DisplayName("every icon the manifest names exists, and none is 'any maskable'")
+    void manifestIconsExist() throws IOException {
+        String manifest;
+        try (InputStream in = ServiceWorkerRoutingTest.class.getResourceAsStream("/static/manifest.json")) {
+            assertNotNull(in, "manifest.json must be on the classpath under /static");
+            manifest = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertTrue(!manifest.contains("any maskable"), "split the icon purposes");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"src\":\\s*\"(/icons/[^\"]+)\"").matcher(manifest);
+        int found = 0;
+        while (m.find()) {
+            found++;
+            assertNotNull(ServiceWorkerRoutingTest.class.getResource("/static" + m.group(1)), m.group(1) + " is missing");
+        }
+        assertTrue(found >= 4, "expected at least four icon entries");
+    }
 }

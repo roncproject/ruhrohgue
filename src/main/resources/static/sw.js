@@ -13,10 +13,12 @@
 
 'use strict';
 
-const CACHE_NAME    = 'ruhrohgue-v7';
+const CACHE_NAME    = 'ruhrohgue-v8';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
+  '/css/hack.css',
+  '/js/hack.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
@@ -104,7 +106,8 @@ async function networkFirst(req) {
  * Used for static assets (HTML, icons, manifest).
  */
 async function cacheFirst(req) {
-  const cached = await caches.match(req);
+  // A page load like "/?new=1" is the same shell as "/" (RUHR-WSH-47).
+  const cached = await caches.match(req, { ignoreSearch: req.mode === 'navigate' });
   if (cached) return cached;
 
   try {
@@ -115,9 +118,11 @@ async function cacheFirst(req) {
     }
     return response;
   } catch {
-    // Absolute fallback: serve index.html for navigation requests
+    // Absolute fallback: serve the cached shell ("/" is the page; there is no
+    // /index.html route) for navigation requests (RUHR-WSH-47).
     if (req.mode === 'navigate') {
-      return caches.match('/index.html');
+      const shell = await caches.match('/');
+      if (shell) return shell;
     }
     return new Response('Offline', { status: 503 });
   }
