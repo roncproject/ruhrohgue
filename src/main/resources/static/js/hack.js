@@ -743,6 +743,9 @@ document.getElementById('btn-newgame').addEventListener('click',function(){
   document.getElementById('gameover-screen').style.display='none';showNewGame();
 });
 
+// Manifest shortcut "New Game" opens /?new=1 (RUHR-WSH-47).
+if(/[?&]new=1(&|$)/.test(location.search))showNewGame();
+
 // ── PWA ───────────────────────────────────────────────────────────────────
 var dip=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dip=e;document.getElementById('pwa-banner').classList.add('visible');});
