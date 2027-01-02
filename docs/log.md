@@ -54,6 +54,11 @@ earlier one says so.
    label, `Ready` and `Green` for three checks in a row; if not, it updates the environment
    back to the previous version and checks that one is `Green`. The runner's own HTTP
    calls to the site are not used for the verdict.
+9. **Every deploy run has its own release label** (1 Jan 2027, Multideplo #46). The label
+   is `release-<sha>-<run id>-<attempt>`. With the bare commit hash, a run on an unchanged
+   Multideplo commit (a manual run after a change in this repository) failed at registering
+   the version, because the label already existed. The manual trigger from decision 7 only
+   works since this change.
 
 ## Sessions
 
@@ -125,6 +130,57 @@ earlier one says so.
   cleanly with #21 and main, but has no effect until the profile is created in the AWS
   console. Not merged.
 
+### 1 January 2027
+
+- **PWA check (RUHR-WSH-41).** Checked against a local build: headers, manifest, icons, the
+  links in the page and `sw.js`. It met the install rules, with gaps: the worker did not
+  pre-cache the CSS and JS, its offline fallback `/index.html` is not a route of this app,
+  the manifest shortcut `/?new=1` was not acted on, and both icons claimed `any maskable` in
+  one entry. Filed as RUHR-WSH-47 and fixed in #48: the shell is pre-cached, the fallback is
+  the cached `/`, `/?new=1` shows the new-game screen, the icons are split and two padded
+  maskable icons were added, and the cache name is `ruhrohgue-v8`. Tested locally: 178 unit
+  tests, 5 browser scenarios, and a headless Chromium run that started `/` and `/?new=1`
+  with the network off (the game script ran from the cache). RUHR-WSH-41 was closed with a
+  note: installability and offline start on the live site, through Cloudflare, are not
+  checked.
+- **A manual deploy run failed, production untouched.** The run on Multideplo's unchanged
+  `main` passed build and acceptance but stopped at registering the production version:
+  `release-<sha>` already existed from the push-triggered run an hour earlier, which had
+  built before #48 was merged. Side effect: its upload had overwritten the bundle file of
+  that existing version in S3 (the running instance is not affected). The run log also
+  showed the storage bucket name, which contains the AWS account number, in a public
+  repository. The old logs still contain it.
+- **Multideplo #46 fixed both** (decision 9; the bucket name is masked with `add-mask`). Its
+  push needed the GitHub CLI's active account switched from `Tjolo2` (403 on push) back to
+  `roncproject`. Merging it started a production deploy: build, acceptance and deploy green,
+  *Wait for Production to Run the New Version* passed, rollback skipped, no readable bucket
+  name in the log. It carries #48, so the PWA fix is deployed; not yet checked on the live
+  site.
+- **Seen in Multideplo:** its own sessions merged a grouped Dependabot configuration (#41),
+  closed the nine separate update pull requests, and opened two grouped ones (#42, #43);
+  MULT-WSH-17 (app2) was closed and #26 merged. Not reviewed by me.
+
+### 2 January 2027
+
+- **Cloudflare steps** for RUHR-BUG-14 (find what blocks `/manifest.json`) and RUHR-WSH-43
+  (bypass the edge cache for `/sw.js`, purge, check `cf-cache-status`) were written out for
+  the owner. Not done yet.
+- **RUHR-WSH-43, app side** (#49, open, not merged): `/sw.js` is served with
+  `Cache-Control: no-cache` by a new `StaticResourceConfig`; other static files are
+  unchanged and an unchanged worker still answers `304`. Tested locally: 180 unit tests,
+  5 browser scenarios, the real jar (header present, `304` on revalidation). The issue stays
+  open until the Cloudflare side is checked.
+- **Omegon Cloud.** The owner was invited to Omegon Cloud, a young Swedish (Stockholm)
+  container host, invite-only and free for now. From its landing page and the founder's post
+  (15 Nov 2026, "not ready for production apps yet"): a Docker image is pushed to its own
+  registry and gets an HTTPS URL, Spring Boot is listed; persistent volumes, ports, memory
+  limits, logs, Cloudflare and the terms are not stated, and the landing page and the post
+  disagree on whether managed storage exists. A test plan (the same image, a separate
+  URL, ten checks, a decision table, no production change) is in the owner's
+  `doc/omegon-test-plan.md`, outside this repository. Not started: Phase 1 is a local image
+  build. The game's S3 client has no endpoint setting, so their storage would need a code
+  change.
+
 ## Open
 
 - **For the owner:**
@@ -134,15 +190,20 @@ earlier one says so.
      step of the acceptance-gate plan, MULT-WSH-8).
   3. Decide the open questions: RUHR-WSH-23 (should escaping the dungeon score?),
      RUHR-WSH-24 (the open CORS setting), RUHR-WSH-40 (search engines and the geo-block).
-  4. Cloudflare: check the country rule and a cache rule for `/sw.js` (RUHR-WSH-43).
-- **Next to build:** RUHR-WSH-41 (check the PWA still works), RUHR-BUG-14 (Cloudflare
-  manifest), RUHR-WSH-15 (privacy notice and imprint, the owner supplies the legal facts),
+  4. Cloudflare: find what blocks `/manifest.json` (RUHR-BUG-14) and add a cache bypass for
+     `/sw.js` (RUHR-WSH-43); then check the live site from NL, BE or LU: installable,
+     offline start, `cf-cache-status` not `HIT` for `/sw.js`.
+  5. Decide whether to start the Omegon Cloud test (Phase 1, the local image build).
+- **Waiting for a decision:** #49 (`Cache-Control` for `sw.js`) is open; after merging it,
+  Multideplo has to be run for it to go live.
+- **Next to build:** RUHR-WSH-15 (privacy notice and imprint, the owner supplies the legal facts),
   RUHR-WSH-39 (country check in the app).
 - **Later:** RUHR-BUG-17 (starvation never happens), RUHR-BUG-25 (AGENTS.md out of date),
   RUHR-WSH-27 (own rank on the death screen), RUHR-WSH-30 (Dutch comments), RUHR-WSH-32
   (versioning and release tags), RUHR-WSH-35 (15-line technical description).
 - **Parked:** RUHR-WSH-37 (move off AWS), RUHR-WSH-10 (deploy webhooks, may be obsolete),
   RUHR-WSH-11 and RUHR-WSH-22 (more browser tests), RUHR-BUG-42 (Playwright version).
-- **Multideplo:** MULT-WSH-8 (PR #19, needs the AWS console), MULT-WSH-17 (app2, PR #26),
-  nine Dependabot pull requests (#33 to #41; #40 is a Java major bump held by #41).
+- **Multideplo:** MULT-WSH-8 (PR #19, needs the AWS console), the grouped Dependabot pull
+  requests #42 and #43, MULT-WSH-3 (concept e2e test). Old run logs still show the storage
+  bucket name; they can be deleted in the Actions tab.
 - Watch the t3.small: restarts, memory, and the EC2 line in Cost Explorer.
